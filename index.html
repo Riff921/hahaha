@@ -1,0 +1,766 @@
+<!DOCTYPE html>
+<html lang="id" class="h-full">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Voting Peran Tokoh Film</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+      body {
+        box-sizing: border-box;
+      }
+
+      .character-card {
+        transition: all 0.3s ease;
+        border-width: 3px;
+        border-color: #10b981;
+      }
+
+      .character-card:not(.taken):hover {
+        transform: translateY(-5px);
+        box-shadow: 0 10px 20px rgba(0, 0, 0, 0.1);
+      }
+
+      .character-card.selected {
+        border-width: 4px;
+        border-color: #3b82f6;
+        transform: scale(1.03);
+        box-shadow: 0 15px 30px rgba(0, 0, 0, 0.15);
+      }
+
+      .character-card.taken {
+        border-color: #10b981 !important;
+        background: linear-gradient(135deg, #f0fdf4 0%, #dcfce7 100%);
+        cursor: not-allowed;
+      }
+    </style>
+    <style>
+      @view-transition {
+        navigation: auto;
+      }
+    </style>
+    <script src="/_sdk/data_sdk.js" type="text/javascript"></script>
+    <script src="/_sdk/element_sdk.js" type="text/javascript"></script>
+  </head>
+  <body class="h-full">
+    <div class="w-full h-full overflow-auto bg-gradient-to-br from-blue-50 to-indigo-100">
+      <div class="max-w-6xl mx-auto p-4 md:p-6">
+        <header class="text-center mb-6 md:mb-8">
+          <h1 class="text-2xl md:text-3xl lg:text-4xl font-bold mb-2 text-gray-800">🎬 Voting Peran Tokoh Film</h1>
+          <p class="text-sm md:text-base lg:text-lg text-gray-600">Pilih peran yang ingin Anda mainkan</p>
+        </header>
+        <div id="message-container" class="mb-6"></div>
+        <!-- Edit Modal -->
+        <div id="edit-modal" class="hidden fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+          <div class="bg-white rounded-xl shadow-2xl p-4 md:p-6 max-w-md w-full mx-4">
+            <h3 class="text-xl md:text-2xl font-bold mb-3 md:mb-4 text-gray-800">✏️ Edit Vote</h3>
+            <label for="edit-name" class="block mb-2 font-semibold text-gray-700 text-sm md:text-base">Nama Voter:</label>
+            <input
+              type="text"
+              id="edit-name"
+              class="w-full px-3 md:px-4 py-2 md:py-3 mb-3 md:mb-4 rounded-lg border-2 border-gray-300 focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white text-sm md:text-base"
+            />
+            <label for="edit-role" class="block mb-2 font-semibold text-gray-700 text-sm md:text-base">Pilih Peran Baru:</label>
+            <select
+              id="edit-role"
+              class="w-full px-3 md:px-4 py-2 md:py-3 mb-4 md:mb-6 rounded-lg border-2 border-gray-300 focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white text-sm md:text-base"
+            >
+              <!-- Options will be populated by JS -->
+            </select>
+            <div class="flex gap-2 md:gap-3">
+              <button onclick="cancelEdit()" class="flex-1 px-3 md:px-4 py-2 md:py-3 bg-gray-300 hover:bg-gray-400 text-gray-800 rounded-lg font-semibold transition text-sm md:text-base">
+                Batal
+              </button>
+              <button onclick="confirmEdit()" class="flex-1 px-3 md:px-4 py-2 md:py-3 bg-blue-600 hover:bg-blue-700 text-white rounded-lg font-semibold transition text-sm md:text-base">
+                💾 Simpan
+              </button>
+            </div>
+          </div>
+        </div>
+        <!-- Delete Confirmation Modal -->
+        <div id="delete-modal" class="hidden fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+          <div class="bg-white rounded-xl shadow-2xl p-4 md:p-6 max-w-md w-full mx-4">
+            <h3 class="text-xl md:text-2xl font-bold mb-3 md:mb-4 text-red-600">🗑️ Hapus Vote</h3>
+            <p class="text-gray-700 mb-4 md:mb-6 text-sm md:text-base">Yakin ingin menghapus vote ini?</p>
+            <div class="flex gap-2 md:gap-3">
+              <button onclick="cancelDelete()" class="flex-1 px-3 md:px-4 py-2 md:py-3 bg-gray-300 hover:bg-gray-400 text-gray-800 rounded-lg font-semibold transition text-sm md:text-base">
+                Batal
+              </button>
+              <button onclick="confirmDelete()" class="flex-1 px-3 md:px-4 py-2 md:py-3 bg-red-600 hover:bg-red-700 text-white rounded-lg font-semibold transition text-sm md:text-base">Hapus</button>
+            </div>
+          </div>
+        </div>
+        <section class="mb-6 md:mb-10">
+          <label for="voter-name" class="block mb-2 font-semibold text-gray-700 text-sm md:text-base">Nama Anda:</label>
+          <input
+            type="text"
+            id="voter-name"
+            placeholder="Masukkan nama Anda"
+            class="w-full px-3 md:px-4 py-2 md:py-3 rounded-lg border-2 border-gray-300 focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white text-sm md:text-base"
+          />
+        </section>
+        <section class="mb-6 md:mb-10">
+          <h2 class="text-xl md:text-2xl font-bold mb-4 md:mb-6 text-gray-800">Pilih Peran:</h2>
+          <div id="cards-container" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 md:gap-6">
+            <div class="col-span-full text-center py-12">
+              <div class="inline-block animate-spin rounded-full h-12 w-12 border-4 border-gray-300 border-t-blue-600"></div>
+              <p class="mt-4 text-gray-600">Memuat data...</p>
+            </div>
+          </div>
+        </section>
+        <div class="text-center mb-6 md:mb-10">
+          <button
+            id="vote-btn"
+            class="w-full md:w-auto px-6 md:px-8 py-3 md:py-4 rounded-lg font-bold text-white bg-blue-600 hover:bg-blue-700 shadow-lg disabled:opacity-50 disabled:cursor-not-allowed transition text-sm md:text-base"
+            disabled
+          >
+            🎬 Vote Sekarang
+          </button>
+        </div>
+        <section>
+          <h2 class="text-xl md:text-2xl font-bold mb-4 md:mb-6 text-center text-gray-800">📊 Hasil Voting</h2>
+          <div id="results-container" class="space-y-3 md:space-y-4"><!-- Results akan di-render di sini --></div>
+        </section>
+        <!-- Form Kritik & Saran -->
+        <section class="mt-8 md:mt-12">
+          <div class="bg-white rounded-2xl shadow-xl p-4 md:p-8">
+            <div class="text-center mb-6">
+              <span class="text-4xl md:text-5xl mb-3 inline-block">💬</span>
+              <h2 class="text-xl md:text-2xl font-bold text-gray-800 mb-2">Kritik &amp; Saran</h2>
+              <p class="text-sm md:text-base text-gray-600">Bantu kami meningkatkan aplikasi ini dengan masukan Anda</p>
+            </div>
+            <form id="feedback-form" class="space-y-4">
+              <div>
+                <label for="feedback-name" class="block mb-2 font-semibold text-gray-700 text-sm md:text-base">Nama Anda:</label>
+                <input
+                  type="text"
+                  id="feedback-name"
+                  placeholder="Masukkan nama Anda"
+                  required
+                  class="w-full px-3 md:px-4 py-2 md:py-3 rounded-lg border-2 border-gray-300 focus:outline-none focus:ring-2 focus:ring-purple-500 bg-white text-sm md:text-base"
+                />
+              </div>
+              <div>
+                <label for="feedback-type" class="block mb-2 font-semibold text-gray-700 text-sm md:text-base">Kategori:</label>
+                <select
+                  id="feedback-type"
+                  required
+                  class="w-full px-3 md:px-4 py-2 md:py-3 rounded-lg border-2 border-gray-300 focus:outline-none focus:ring-2 focus:ring-purple-500 bg-white text-sm md:text-base"
+                >
+                  <option value="">Pilih kategori</option>
+                  <option value="bug">🐛 Bug / Masalah Teknis</option>
+                  <option value="fitur">✨ Saran Fitur Baru</option>
+                  <option value="ui">🎨 Desain / Tampilan</option>
+                  <option value="lainnya">📝 Lainnya</option>
+                </select>
+              </div>
+              <div>
+                <label for="feedback-message" class="block mb-2 font-semibold text-gray-700 text-sm md:text-base">Pesan Anda:</label>
+                <textarea
+                  id="feedback-message"
+                  rows="5"
+                  placeholder="Tuliskan kritik, saran, atau masukan Anda di sini..."
+                  required
+                  class="w-full px-3 md:px-4 py-2 md:py-3 rounded-lg border-2 border-gray-300 focus:outline-none focus:ring-2 focus:ring-purple-500 bg-white text-sm md:text-base resize-none"
+                ></textarea>
+              </div>
+              <div class="text-center">
+                <button
+                  type="submit"
+                  id="feedback-submit-btn"
+                  class="w-full md:w-auto px-6 md:px-8 py-3 md:py-4 rounded-lg font-bold text-white bg-purple-600 hover:bg-purple-700 shadow-lg disabled:opacity-50 disabled:cursor-not-allowed transition text-sm md:text-base"
+                >
+                  📤 Kirim Masukan
+                </button>
+              </div>
+            </form>
+            <div id="feedback-message-container" class="mt-4"></div>
+          </div>
+        </section>
+        <!-- Footer -->
+        <footer class="mt-8 md:mt-16 pb-8">
+          <div class="bg-blue-600 rounded-2xl shadow-2xl p-6 md:p-8 text-white">
+            <div class="text-center">
+              <div class="mb-4">
+                <div class="inline-block bg-white bg-opacity-20 rounded-full p-3 md:p-4 mb-2 md:mb-3"><span class="text-3xl md:text-4xl">💻</span></div>
+                <h3 class="text-xl md:text-2xl font-bold mb-2">Dibuat dengan ❤️</h3>
+                <p class="text-lg md:text-xl font-semibold text-blue-100 mb-1">Rifki Al Azhari</p>
+                <p class="text-xs md:text-sm text-blue-200 italic">Full Stack Developer</p>
+              </div>
+              <div class="border-t border-white border-opacity-30 my-4 md:my-6"></div>
+              <div class="flex flex-col md:flex-row justify-center items-center gap-3 md:gap-6 text-xs md:text-sm">
+                <div class="flex items-center gap-2"><span class="text-xl md:text-2xl">��</span> <span class="font-medium">Voting App</span></div>
+                <span class="hidden md:inline text-white text-opacity-50">•</span>
+                <div class="flex items-center gap-2"><span class="text-xl md:text-2xl">⚡</span> <span class="font-medium">Fast &amp; Responsive</span></div>
+                <span class="hidden md:inline text-white text-opacity-50">•</span>
+                <div class="flex items-center gap-2"><span class="text-xl md:text-2xl">🚀</span> <span class="font-medium">2025</span></div>
+              </div>
+              <div class="mt-4 md:mt-6">
+                <p class="text-xs text-blue-200">© 2025 Rifki Al Azhari. All rights reserved.</p>
+              </div>
+            </div>
+          </div>
+        </footer>
+      </div>
+    </div>
+    <script>
+      const GOOGLE_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbwJdhK5tJgsDlwXvkdaxfcYv4BT7TrWAMFxLaKrgkK9L1zIyayAM-jQF7uZ3VZU5LZ8/exec";
+      const FEEDBACK_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbwJdhK5tJgsDlwXvkdaxfcYv4BT7TrWAMFxLaKrgkK9L1zIyayAM-jQF7uZ3VZU5LZ8/exec";
+
+      const characters = [
+        {
+          id: "adit",
+          name: "ADIT",
+          gender: "L",
+          description: "Mahasiswa IT yang kritis dan peduli",
+          nickname: "Si Cerdas",
+          emoji: "🧠",
+        },
+        {
+          id: "bimo",
+          name: "BIMO",
+          gender: "L",
+          description: "Mahasiswa yang ceroboh dan mudah tergiur",
+          nickname: "Si Korban",
+          emoji: "😅",
+        },
+        {
+          id: "reza",
+          name: "REZA",
+          gender: "L",
+          description: "Teman Bimo yang suka ikut-ikutan",
+          nickname: "Si Pengikut",
+          emoji: "🤝",
+        },
+        {
+          id: "dodi",
+          name: "DODI",
+          gender: "L",
+          description: "Mahasiswa Gamer yang skeptis",
+          nickname: "Si Cuek",
+          emoji: "🎮",
+        },
+        {
+          id: "sarah",
+          name: "SARAH",
+          gender: "P",
+          description: "Mahasiswa aktif organisasi yang bijak",
+          nickname: "Si Pengingat",
+          emoji: "💁‍♀️",
+        },
+        {
+          id: "pak-rahman",
+          name: "PAK RAHMAN",
+          gender: "L",
+          description: "Dosen muda ahli keamanan digital",
+          nickname: "Si Ahli",
+          emoji: "👨‍🏫",
+        },
+      ];
+
+      let currentVotes = [];
+      let selectedCharacter = null;
+      let voterName = "";
+      let isSubmitting = false;
+      let pollInterval = null;
+      let lastFetchTime = 0;
+      const CACHE_DURATION = 10000; // Cache data selama 10 detik
+
+      async function loadVotes(showLoading = false, forceRefresh = false) {
+        const now = Date.now();
+
+        // Skip jika masih dalam cache period
+        if (!forceRefresh && now - lastFetchTime < CACHE_DURATION) {
+          return;
+        }
+
+        if (showLoading) {
+          const container = document.getElementById("cards-container");
+          if (container) {
+            container.innerHTML =
+              '<div class="col-span-full text-center py-12"><div class="inline-block animate-spin rounded-full h-12 w-12 border-4 border-gray-300 border-t-blue-600"></div><p class="mt-4 text-gray-600">Memuat data...</p></div>';
+          }
+        }
+
+        try {
+          const controller = new AbortController();
+          const timeoutId = setTimeout(() => controller.abort(), 10000); // Kurangi timeout jadi 10 detik
+
+          const response = await fetch(GOOGLE_SCRIPT_URL + "?t=" + now, {
+            signal: controller.signal,
+            cache: "no-store",
+          });
+          clearTimeout(timeoutId);
+
+          const data = await response.json();
+          if (data.status === "success") {
+            currentVotes = data.votes || [];
+            lastFetchTime = now;
+            renderCards();
+            updateResults();
+          }
+        } catch (error) {
+          if (error.name === "AbortError") {
+            console.log("Request timeout");
+          } else {
+            console.error("Error loading votes:", error);
+          }
+          if (showLoading) {
+            renderCards();
+            updateResults();
+          }
+        }
+      }
+
+      function renderCards() {
+        const container = document.getElementById("cards-container");
+        if (!container) return;
+
+        // Gunakan DocumentFragment untuk optimasi
+        const fragment = document.createDocumentFragment();
+        const tempDiv = document.createElement("div");
+
+        tempDiv.innerHTML = characters
+          .map((char) => {
+            const vote = currentVotes.find((v) => v.selected_character === char.id);
+            const isTaken = !!vote;
+
+            return `
+          <div 
+            class="character-card p-4 md:p-6 rounded-xl shadow-lg bg-white ${isTaken ? "taken" : "cursor-pointer"}"
+            data-char-id="${char.id}"
+            ${!isTaken ? `onclick="selectCard('${char.id}', ${isTaken})"` : ""}
+          >
+            <div class="text-center">
+              <div class="text-5xl md:text-6xl mb-3 md:mb-4">${char.emoji}</div>
+              ${
+                isTaken
+                  ? `
+                <div class="mb-3 md:mb-4 p-2 md:p-3 bg-green-100 rounded-lg border-2 border-green-500">
+                  <p class="font-bold text-green-700 text-base md:text-lg mb-2">👤 ${vote.voter_name}</p>
+                  <div class="flex flex-col sm:flex-row gap-2 justify-center">
+                    <button 
+                      onclick="event.stopPropagation(); editVote('${vote.timestamp}', '${vote.voter_name}', '${char.id}')" 
+                      class="px-3 py-1.5 bg-blue-500 hover:bg-blue-600 text-white text-xs md:text-sm rounded-lg font-semibold transition"
+                    >
+                      ✏️ Edit
+                    </button>
+                    <button 
+                      onclick="event.stopPropagation(); deleteVote('${vote.timestamp}')" 
+                      class="px-3 py-1.5 bg-red-500 hover:bg-red-600 text-white text-xs md:text-sm rounded-lg font-semibold transition"
+                    >
+                      🗑️ Hapus
+                    </button>
+                  </div>
+                </div>
+              `
+                  : ""
+              }
+              <h3 class="font-bold text-lg md:text-xl mb-1 text-gray-800">${char.name} (${char.gender})</h3>
+              <p class="font-semibold mb-2 text-green-600 text-sm md:text-base">${char.nickname}</p>
+              <p class="text-xs md:text-sm text-gray-600">${char.description}</p>
+            </div>
+          </div>
+        `;
+          })
+          .join("");
+
+        // Batch DOM update
+        container.innerHTML = tempDiv.innerHTML;
+      }
+
+      function selectCard(charId, isTaken) {
+        if (isTaken) {
+          showMessage("❌ Peran ini sudah diambil!", "error");
+          return;
+        }
+
+        document.querySelectorAll(".character-card").forEach((c) => c.classList.remove("selected"));
+        const card = document.querySelector(`[data-char-id="${charId}"]`);
+        if (card) card.classList.add("selected");
+
+        selectedCharacter = charId;
+        updateVoteButton();
+      }
+
+      function updateVoteButton() {
+        const btn = document.getElementById("vote-btn");
+        if (btn) {
+          btn.disabled = !voterName || !selectedCharacter || isSubmitting;
+        }
+      }
+
+      async function handleVote() {
+        if (!voterName || !selectedCharacter || isSubmitting) return;
+
+        const roleTaken = currentVotes.some((v) => v.selected_character === selectedCharacter);
+        if (roleTaken) {
+          showMessage("❌ Peran sudah diambil orang lain!", "error");
+          return;
+        }
+
+        isSubmitting = true;
+        updateVoteButton();
+
+        try {
+          const payload = {
+            nama: voterName,
+            peran: selectedCharacter,
+            waktu: new Date().toISOString(),
+          };
+
+          // OPTIMISTIC UPDATE: Update UI langsung tanpa tunggu server
+          const newVote = {
+            voter_name: voterName,
+            selected_character: selectedCharacter,
+            timestamp: Date.now().toString(),
+          };
+          currentVotes.push(newVote);
+
+          // Reset form dan update UI instantly
+          document.getElementById("voter-name").value = "";
+          const tempName = voterName;
+          voterName = "";
+          selectedCharacter = null;
+
+          renderCards();
+          updateResults();
+
+          showMessage("✅ Vote berhasil disimpan! 🎉", "success");
+
+          // Kirim ke server di background
+          fetch(GOOGLE_SCRIPT_URL, {
+            method: "POST",
+            headers: {
+              "Content-Type": "text/plain",
+            },
+            body: JSON.stringify(payload),
+            mode: "no-cors",
+          })
+            .then(() => {
+              // Refresh data setelah 500ms untuk sinkronisasi lebih cepat
+              setTimeout(() => loadVotes(false, true), 500);
+            })
+            .catch((err) => {
+              console.error("Background sync error:", err);
+            });
+        } catch (error) {
+          showMessage("❌ Koneksi gagal. Coba lagi!", "error");
+        }
+
+        isSubmitting = false;
+        updateVoteButton();
+      }
+
+      function updateResults() {
+        const container = document.getElementById("results-container");
+        if (!container) return;
+
+        const counts = {};
+        characters.forEach((c) => (counts[c.id] = 0));
+        currentVotes.forEach((v) => {
+          if (counts[v.selected_character] !== undefined) counts[v.selected_character]++;
+        });
+
+        const total = currentVotes.length;
+
+        container.innerHTML = characters
+          .map((char) => {
+            const count = counts[char.id];
+            const pct = total > 0 ? ((count / total) * 100).toFixed(1) : 0;
+
+            return `
+          <div class="p-3 md:p-4 rounded-lg shadow bg-white">
+            <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-2 gap-2">
+              <div class="flex items-center gap-2 md:gap-3">
+                <span class="text-2xl md:text-3xl">${char.emoji}</span>
+                <span class="font-bold text-gray-800 text-sm md:text-base">${char.name}</span>
+              </div>
+              <span class="font-bold text-gray-800 text-xs md:text-sm whitespace-nowrap">${count} vote (${pct}%)</span>
+            </div>
+            <div class="w-full bg-gray-200 rounded-full h-2 md:h-3">
+              <div class="h-full rounded-full transition-all bg-green-500" style="width: ${pct}%"></div>
+            </div>
+          </div>
+        `;
+          })
+          .join("");
+      }
+
+      let editingTimestamp = null;
+      let deletingTimestamp = null;
+
+      function editVote(timestamp, currentName, currentCharId) {
+        editingTimestamp = timestamp;
+
+        document.getElementById("edit-name").value = currentName;
+
+        const roleSelect = document.getElementById("edit-role");
+        roleSelect.innerHTML = characters.map((c) => `<option value="${c.id}" ${c.id === currentCharId ? "selected" : ""}>${c.emoji} ${c.name} - ${c.nickname}</option>`).join("");
+
+        document.getElementById("edit-modal").classList.remove("hidden");
+      }
+
+      function cancelEdit() {
+        document.getElementById("edit-modal").classList.add("hidden");
+        editingTimestamp = null;
+      }
+
+      async function confirmEdit() {
+        const newName = document.getElementById("edit-name").value.trim();
+        const newCharId = document.getElementById("edit-role").value;
+
+        if (!newName) {
+          showMessage("❌ Nama tidak boleh kosong!", "error");
+          return;
+        }
+
+        try {
+          // OPTIMISTIC UPDATE: Update UI langsung
+          const voteIndex = currentVotes.findIndex((v) => v.timestamp === editingTimestamp);
+          if (voteIndex !== -1) {
+            currentVotes[voteIndex].voter_name = newName;
+            currentVotes[voteIndex].selected_character = newCharId;
+          }
+
+          document.getElementById("edit-modal").classList.add("hidden");
+          const tempTimestamp = editingTimestamp;
+          editingTimestamp = null;
+
+          renderCards();
+          updateResults();
+          showMessage("✅ Vote berhasil diupdate!", "success");
+
+          // Sync ke server di background
+          const payload = {
+            action: "update",
+            timestamp: tempTimestamp,
+            nama: newName,
+            peran: newCharId,
+          };
+
+          fetch(GOOGLE_SCRIPT_URL, {
+            method: "POST",
+            headers: {
+              "Content-Type": "text/plain",
+            },
+            body: JSON.stringify(payload),
+            mode: "no-cors",
+          }).then(() => {
+            setTimeout(() => loadVotes(false, true), 500);
+          });
+        } catch (error) {
+          showMessage("❌ Gagal update vote!", "error");
+        }
+      }
+
+      function deleteVote(timestamp) {
+        deletingTimestamp = timestamp;
+        document.getElementById("delete-modal").classList.remove("hidden");
+      }
+
+      function cancelDelete() {
+        document.getElementById("delete-modal").classList.add("hidden");
+        deletingTimestamp = null;
+      }
+
+      async function confirmDelete() {
+        try {
+          // OPTIMISTIC UPDATE: Hapus dari UI langsung
+          currentVotes = currentVotes.filter((v) => v.timestamp !== deletingTimestamp);
+
+          document.getElementById("delete-modal").classList.add("hidden");
+          const tempTimestamp = deletingTimestamp;
+          deletingTimestamp = null;
+
+          renderCards();
+          updateResults();
+          showMessage("✅ Vote berhasil dihapus!", "success");
+
+          // Sync ke server di background
+          const payload = {
+            action: "delete",
+            timestamp: tempTimestamp,
+          };
+
+          fetch(GOOGLE_SCRIPT_URL, {
+            method: "POST",
+            headers: {
+              "Content-Type": "text/plain",
+            },
+            body: JSON.stringify(payload),
+            mode: "no-cors",
+          }).then(() => {
+            setTimeout(() => loadVotes(false, true), 500);
+          });
+        } catch (error) {
+          showMessage("❌ Gagal hapus vote!", "error");
+        }
+      }
+
+      function showMessage(text, type) {
+        const container = document.getElementById("message-container");
+        if (!container) return;
+
+        const bgColor = type === "success" ? "#10b981" : "#ef4444";
+
+        container.innerHTML = `
+        <div class="p-4 rounded-lg text-white text-center font-semibold shadow-lg animate-pulse" style="background-color: ${bgColor}">
+          ${text}
+        </div>
+      `;
+
+        setTimeout(() => {
+          container.innerHTML = "";
+        }, 3000);
+      }
+
+      function showFeedbackMessage(text, type) {
+        const container = document.getElementById("feedback-message-container");
+        if (!container) return;
+
+        const bgColor = type === "success" ? "#10b981" : "#ef4444";
+
+        container.innerHTML = `
+        <div class="p-4 rounded-lg text-white text-center font-semibold shadow-lg animate-pulse" style="background-color: ${bgColor}">
+          ${text}
+        </div>
+      `;
+
+        setTimeout(() => {
+          container.innerHTML = "";
+        }, 3000);
+      }
+
+      async function handleFeedbackSubmit(e) {
+        e.preventDefault();
+
+        const submitBtn = document.getElementById("feedback-submit-btn");
+        const feedbackName = document.getElementById("feedback-name").value.trim();
+        const feedbackType = document.getElementById("feedback-type").value;
+        const feedbackMessage = document.getElementById("feedback-message").value.trim();
+
+        if (!feedbackName || !feedbackType || !feedbackMessage) {
+          showFeedbackMessage("❌ Semua field harus diisi!", "error");
+          return;
+        }
+
+        submitBtn.disabled = true;
+        submitBtn.innerHTML = "⏳ Mengirim...";
+
+        try {
+          // Format URL dengan parameter GET (lebih reliable untuk Google Apps Script)
+          const params = new URLSearchParams({
+            nama: feedbackName,
+            kategori: feedbackType,
+            pesan: feedbackMessage,
+            waktu: new Date().toISOString(),
+          });
+
+          const fullUrl = FEEDBACK_SCRIPT_URL + "?" + params.toString();
+
+          console.log("🔵 Mengirim feedback ke:", FEEDBACK_SCRIPT_URL);
+          console.log("📦 Data:", {
+            nama: feedbackName,
+            kategori: feedbackType,
+            pesan: feedbackMessage,
+          });
+
+          // Kirim dengan GET request
+          await fetch(fullUrl, {
+            method: "GET",
+            mode: "no-cors",
+          });
+
+          console.log("��� Request feedback terkirim!");
+
+          // Reset form dan tampilkan sukses
+          document.getElementById("feedback-form").reset();
+          showFeedbackMessage("✅ Terima kasih! Masukan Anda berhasil dikirim! 🙏", "success");
+        } catch (error) {
+          console.error("❌ Feedback error:", error);
+          showFeedbackMessage("❌ Gagal mengirim. Coba lagi!", "error");
+        }
+
+        submitBtn.disabled = false;
+        submitBtn.innerHTML = "📤 Kirim Masukan";
+      }
+
+      // Event listeners
+      document.addEventListener("DOMContentLoaded", function () {
+        const nameInput = document.getElementById("voter-name");
+        const voteBtn = document.getElementById("vote-btn");
+        const feedbackForm = document.getElementById("feedback-form");
+
+        // Debounce untuk input nama
+        let inputTimeout;
+        if (nameInput) {
+          nameInput.addEventListener("input", (e) => {
+            clearTimeout(inputTimeout);
+            inputTimeout = setTimeout(() => {
+              voterName = e.target.value.trim();
+              updateVoteButton();
+            }, 200);
+          });
+        }
+
+        if (voteBtn) {
+          voteBtn.addEventListener("click", handleVote);
+        }
+
+        if (feedbackForm) {
+          feedbackForm.addEventListener("submit", handleFeedbackSubmit);
+        }
+
+        // Load initial data
+        loadVotes(true, true);
+
+        // Poll setiap 30 detik (kurangi request)
+        pollInterval = setInterval(() => loadVotes(false, false), 30000);
+
+        // Visibility API: pause polling saat tab tidak aktif
+        document.addEventListener("visibilitychange", () => {
+          if (document.hidden) {
+            clearInterval(pollInterval);
+          } else {
+            loadVotes(false, true);
+            pollInterval = setInterval(() => loadVotes(false, false), 30000);
+          }
+        });
+      });
+    </script>
+    <script>
+      (function () {
+        function c() {
+          var b = a.contentDocument || a.contentWindow.document;
+          if (b) {
+            var d = b.createElement("script");
+            d.innerHTML =
+              "window.__CF$cv$params={r:'9afd72d773bb55fc',t:'MTc2NjA0ODIwMy4wMDAwMDA='};var a=document.createElement('script');a.nonce='';a.src='/cdn-cgi/challenge-platform/scripts/jsd/main.js';document.getElementsByTagName('head')[0].appendChild(a);";
+            b.getElementsByTagName("head")[0].appendChild(d);
+          }
+        }
+        if (document.body) {
+          var a = document.createElement("iframe");
+          a.height = 1;
+          a.width = 1;
+          a.style.position = "absolute";
+          a.style.top = 0;
+          a.style.left = 0;
+          a.style.border = "none";
+          a.style.visibility = "hidden";
+          document.body.appendChild(a);
+          if ("loading" !== document.readyState) c();
+          else if (window.addEventListener) document.addEventListener("DOMContentLoaded", c);
+          else {
+            var e = document.onreadystatechange || function () {};
+            document.onreadystatechange = function (b) {
+              e(b);
+              "loading" !== document.readyState && ((document.onreadystatechange = e), c());
+            };
+          }
+        }
+      })();
+    </script>
+  </body>
+</html>
